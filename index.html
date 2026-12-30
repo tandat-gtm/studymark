@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudyMark · Đọc và ghi chú tài liệu</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#5367d9">
+<style>
+:root{--bg:#f3f5f9;--panel:#fff;--ink:#202638;--muted:#6b7280;--line:#e4e7ee;--accent:#5367d9;--soft:#eef0ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{height:58px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 16px;position:sticky;top:0;z-index:5}
+.brand{font-weight:800;font-size:18px;letter-spacing:-.4px}.brand span{color:var(--accent)}
+button,.filebtn,select{border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 12px;border-radius:10px;font:inherit;cursor:pointer}
+button.primary{background:var(--accent);color:white;border-color:var(--accent)}button.active{background:var(--soft);border-color:#aeb7ff;color:#3346b8}
+button:disabled{opacity:.45;cursor:not-allowed}
+main{max-width:1200px;margin:18px auto;padding:0 14px}.toolbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:14px}
+.toolbar .sep{width:1px;height:28px;background:var(--line);margin:0 3px}.toolbar label{font-size:12px;color:var(--muted);margin-left:3px}
+.workspace{min-height:70vh;background:#e9ecf2;border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;justify-content:center;align-items:flex-start;overflow:auto}
+.empty{max-width:520px;text-align:center;margin:9vh auto;color:var(--muted)}.empty .symbol{font-size:46px;margin-bottom:12px}.empty h2{color:var(--ink);margin:0 0 8px}
+.paper{position:relative;background:white;box-shadow:0 4px 24px #1c27401a;margin:0 auto 18px;max-width:100%}
+.pdfpage{position:relative;margin:0 auto 18px;box-shadow:0 4px 24px #1c27401a;background:white;line-height:0}
+.pdfpage canvas.base{display:block;max-width:100%;height:auto}
+.pdfpage canvas.ink{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#wordArea{width:min(850px,100%);min-height:75vh;background:white;padding:clamp(20px,5vw,58px);box-shadow:0 4px 24px #1c27401a;outline:none;line-height:1.65;overflow-wrap:anywhere}
+#wordArea img{max-width:100%}#wordArea table{border-collapse:collapse;max-width:100%}#wordArea td,#wordArea th{border:1px solid #aaa;padding:5px}
+.note{background:#fff7bf;border:1px solid #e8d36b;border-radius:8px;padding:7px 10px;display:inline-block;margin:4px;color:#514515}
+.status{font-size:12px;color:var(--muted);margin:10px 3px}.hidden{display:none!important}
+input[type=file]{display:none}.color{width:34px;height:34px;padding:3px;border:1px solid var(--line);border-radius:9px}
+@media(max-width:600px){main{padding:0 8px;margin:10px auto}.workspace{padding:10px;min-height:75vh}.toolbar{gap:5px;padding:8px}.toolbar button{padding:8px 9px;font-size:13px}.brand{font-size:16px}header{padding:0 10px}}
+@media print{header,.toolbar,.status,.no-print{display:none!important}body,main,.workspace{background:white;margin:0;padding:0;border:0}.workspace{display:block;overflow:visible}.pdfpage,.paper,#wordArea{box-shadow:none;break-after:page}#wordArea{width:100%;min-height:0}}
+</style>
+</head>
+<body>
+<header><div class="brand">Study<span>Mark</span></div><div style="display:flex;gap:7px"><label class="filebtn" for="file">＋ Mở file</label><button class="primary" id="exportBtn" disabled>Xuất PDF</button></div></header>
+<main>
+<div class="toolbar">
+  <button id="selectTool" class="active" title="Chọn văn bản trong Word">↖ Chọn</button>
+  <button id="highlightTool" title="Tô màu bằng cách kéo trên trang PDF">🖍 Tô sáng</button>
+  <button id="underlineTool" title="Gạch chân bằng cách kéo trên trang PDF">U̲ Gạch chân</button>
+  <button id="boldTool" title="Tô đậm vùng bằng bút">B Tô đậm</button>
+  <button id="penTool" title="Viết/vẽ tự do">✎ Bút</button>
+  <button id="noteTool">＋ Ghi chú</button>
+  <span class="sep"></span>
+  <label for="inkColor">Màu</label><input class="color" type="color" id="inkColor" value="#ffe45c">
+  <label for="inkSize">Nét</label><select id="inkSize"><option value="3">Mảnh</option><option value="7" selected>Vừa</option><option value="13">Đậm</option></select>
+  <button id="undoBtn" disabled>↶ Hoàn tác</button>
+  <button id="clearBtn" disabled>Xóa nét</button>
+</div>
+<div class="workspace" id="workspace">
+ <div class="empty" id="empty"><div class="symbol">📚</div><h2>Không gian học tập của bạn</h2><p>Tải PDF hoặc Word (.docx) lên để bắt đầu đọc, tô sáng, gạch chân và ghi chú.</p><label class="filebtn" for="file">Chọn tài liệu</label><p style="font-size:12px;margin-top:18px">Tài liệu được xử lý ngay trên trình duyệt của bạn.</p></div>
+</div>
+<input id="file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+<div class="status" id="status">Chưa mở tài liệu.</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), workspace=$('workspace');
+let mode='select', kind='', pdfDoc=null, pdfBytes=null, annotations=[], activePage=null, drawing=false, last=null;
+if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const tools=['selectTool','highlightTool','underlineTool','boldTool','penTool','noteTool'];
+const modes={selectTool:'select',highlightTool:'highlight',underlineTool:'underline',boldTool:'bold',penTool:'pen',noteTool:'note'};
+tools.forEach(id=>$(id).onclick=()=>setMode(modes[id]));
+function setMode(m){mode=m;tools.forEach(id=>$(id).classList.toggle('active',modes[id]===m));workspace.style.cursor=m==='select'?'auto':m==='note'?'copy':'crosshair';}
+function say(s){$('status').textContent=s}
+function reset(){workspace.innerHTML='';annotations=[];pdfDoc=null;pdfBytes=null;activePage=null;$('undoBtn').disabled=true;$('clearBtn').disabled=true}
+$('file').addEventListener('change',async e=>{
+ const f=e.target.files[0];if(!f)return;reset();$('exportBtn').disabled=false;
+ try{
+  const buf=await f.arrayBuffer();const ext=f.name.toLowerCase().split('.').pop();
+  if(ext==='pdf'){kind='pdf';pdfBytes=buf;pdfDoc=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;await renderPDF();say('Đã mở '+f.name+' · '+pdfDoc.numPages+' trang.')}
+  else if(ext==='docx'){kind='docx';const result=await mammoth.convertToHtml({arrayBuffer:buf});const area=document.createElement('article');area.id='wordArea';area.contentEditable='true';area.innerHTML=result.value;workspace.append(area);setMode('select');say('Đã mở '+f.name+' · Có thể chọn chữ rồi dùng các nút định dạng.')}
+  else throw new Error('Định dạng chưa được hỗ trợ.');
+ }catch(err){workspace.innerHTML='<div class="empty"><h2>Không mở được file</h2><p>'+escapeHtml(err.message||'Có lỗi xảy ra')+'</p></div>';say('Hãy thử lại với file PDF hoặc DOCX hợp lệ.');$('exportBtn').disabled=true}
+ e.target.value='';
+});
+function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+async function renderPDF(){
+ workspace.innerHTML='';
+ for(let n=1;n<=pdfDoc.numPages;n++){
+  const page=await pdfDoc.getPage(n),vp=page.getViewport({scale:1.45});
+  const wrap=document.createElement('div');wrap.className='pdfpage';wrap.dataset.page=n;wrap.style.width=vp.width+'px';wrap.style.maxWidth='100%';
+  const base=document.createElement('canvas');base.className='base';base.width=vp.width;base.height=vp.height;
+  const ink=document.createElement('canvas');ink.className='ink';ink.width=vp.width;ink.height=vp.height;
+  wrap.append(base,ink);workspace.append(wrap);
+  await page.render({canvasContext:base.getContext('2d'),viewport:vp}).promise;
+  const ctx=ink.getContext('2d');ctx.lineCap='round';ctx.lineJoin='round';
+  ink.addEventListener('pointerdown',ev=>startDraw(ev,ink,n));
+  ink.addEventListener('pointermove',ev=>moveDraw(ev,ink,n));
+  ink.addEventListener('pointerup',endDraw);ink.addEventListener('pointercancel',endDraw);
+  ink.addEventListener('pointerleave',endDraw);
+ }
+}
+function point(ev,c){const r=c.getBoundingClientRect();return {x:(ev.clientX-r.left)*c.width/r.width,y:(ev.clientY-r.top)*c.height/r.height}}
+function startDraw(ev,c,p){if(mode==='select')return;if(mode==='note'){const q=prompt('Nhập ghi chú:');if(q){const pt=point(ev,c);annotations.push({type:'note',page:p,x:pt.x/c.width,y:pt.y/c.height,text:q,color:$('inkColor').value});paintAll()}return}
+ drawing=true;c.setPointerCapture(ev.pointerId);activePage=p;last=point(ev,c);const a={type:mode,page:p,points:[last],color:$('inkColor').value,size:Number($('inkSize').value)};annotations.push(a);paintAll()}
+function moveDraw(ev,c,p){if(!drawing||activePage!==p)return;const pt=point(ev,c),a=annotations[annotations.length-1];a.points.push(pt);last=pt;paintAll()}
+function endDraw(){drawing=false;activePage=null;last=null;updateUndo()}
+function paintAll(){document.querySelectorAll('.pdfpage').forEach(w=>{const c=w.querySelector('.ink'),ctx=c.getContext('2d'),p=+w.dataset.page;ctx.clearRect(0,0,c.width,c.height);annotations.filter(a=>a.page===p).forEach(a=>{if(a.type==='note'){ctx.fillStyle='#fff7bf';ctx.strokeStyle='#a58d28';ctx.lineWidth=1;const x=a.x*c.width,y=a.y*c.height;ctx.fillRect(x,y,Math.min(210,c.width-x),48);ctx.strokeRect(x,y,Math.min(210,c.width-x),48);ctx.fillStyle='#302b16';ctx.font='14px sans-serif';wrapText(ctx,a.text,x+7,y+18,Math.min(195,c.width-x-12),17);return}if(!a.points.length)return;ctx.strokeStyle=a.color;ctx.lineWidth=a.size*(a.type==='highlight'?3:a.type==='bold'?3:1);ctx.globalAlpha=a.type==='highlight'?.32:1;ctx.beginPath();ctx.moveTo(a.points[0].x,a.points[0].y);a.points.slice(1).forEach(pt=>ctx.lineTo(pt.x,pt.y));if(a.points.length===1)ctx.lineTo(a.points[0].x+1,a.points[0].y+1);ctx.stroke();ctx.globalAlpha=1})});updateUndo()}
+function wrapText(ctx,text,x,y,maxWidth,lineHeight){let line='';for(const word of text.split(' ')){let test=line+word+' ';if(ctx.measureText(test).width>maxWidth&&line){ctx.fillText(line,x,y);line=word+' ';y+=lineHeight}else line=test}ctx.fillText(line,x,y)}
+function updateUndo(){$('undoBtn').disabled=!annotations.length;$('clearBtn').disabled=!annotations.length}
+$('undoBtn').onclick=()=>{annotations.pop();paintAll()};$('clearBtn').onclick=()=>{if(confirm('Xóa toàn bộ nét và ghi chú trên tài liệu?')){annotations=[];paintAll()}};
+$('exportBtn').onclick=async()=>{
+ try{
+  if(kind==='pdf'){const doc=await PDFLib.PDFDocument.load(pdfBytes),pages=doc.getPages();
+   for(const w of document.querySelectorAll('.pdfpage')){const p=+w.dataset.page,page=pages[p-1],c=w.querySelector('.ink');if(!annotations.some(a=>a.page===p))continue;
+    const png=await doc.embedPng(c.toDataURL('image/png'));page.drawImage(png,{x:0,y:0,width:page.getWidth(),height:page.getHeight()});
+   }
+   const out=await doc.save();download(new Blob([out],{type:'application/pdf'}),'StudyMark-annotated.pdf');
+  }else if(kind==='docx'){window.print()}
+ }catch(err){alert('Chưa thể xuất file: '+err.message)}
+};
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
+// Word formatting controls use browser editing commands.
+$('selectTool').onclick=()=>{setMode('select');$('wordArea')?.focus()};
+$('highlightTool').addEventListener('click',()=>{if(kind==='docx')format('hiliteColor',$('inkColor').value)});
+$('underlineTool').addEventListener('click',()=>{if(kind==='docx')format('underline')});
+$('boldTool').addEventListener('click',()=>{if(kind==='docx')format('bold')});
+$('penTool').addEventListener('click',()=>{if(kind==='docx')say('Bút vẽ trực tiếp hiện hỗ trợ trên PDF. Với Word, hãy dùng ghi chú hoặc định dạng chữ.')});
+$('noteTool').addEventListener('click',()=>{if(kind==='docx'){const q=prompt('Nhập ghi chú:');if(q){document.execCommand('insertHTML',false,'<span class="note">📝 '+escapeHtml(q)+'</span>')}}});
+function format(cmd,val){const a=$('wordArea');if(!a){say('Hãy mở file Word để định dạng chữ.');return}a.focus();document.execCommand(cmd,false,val)}
+</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('./sw.js');
+      if (!navigator.serviceWorker.controller) {
+        say('Đang chuẩn bị chế độ offline. Sau khi tải thư viện xong, hãy tải lại trang khi có Internet.');
+      }
+    } catch (e) { say('Không cài được chế độ offline trên trình duyệt này.'); }
+  });
+}
+</script>
+</body></html>
